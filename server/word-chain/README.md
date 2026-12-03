@@ -1,0 +1,1 @@
+Viet74K, Hồ Ngọc Đức / duyet. Source: https://github.com/duyet/vietnamese-wordlist. GPL-2.0. NFC/lowercase normalized; multi-syllable entries only.

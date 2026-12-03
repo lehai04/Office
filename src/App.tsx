@@ -3222,6 +3222,8 @@ export function App() {
       )}
 
       <EntertainmentRoomModal
+        roomCode={session.roomCode}
+        sessionToken={session.sessionToken}
         isOpen={activePanel === 'games'}
         onExitGameRoom={() => setActivePanel('none')}
         currentUserId={session.userId}

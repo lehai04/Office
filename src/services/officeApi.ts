@@ -639,3 +639,8 @@ export async function tickDonationCaseApi(
     sessionToken
   );
 }
+
+/** Room-scoped word chain uses the same authenticated Office API and fallback. */
+export function wordChainApi(roomCode:string,token:string,query='',body?:Record<string,unknown>){
+ return apiFetch<any>(`/api/rooms/${encodeURIComponent(roomCode)}/word-chain${query}`,body?{method:'POST',body:JSON.stringify(body)}:{},token);
+}

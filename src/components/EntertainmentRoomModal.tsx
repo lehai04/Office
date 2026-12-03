@@ -111,7 +111,9 @@ export const KNIFE_STAGES: KnifeStageConfig[] = [
   },
 ];
 
-type PlayableGameId = 'office_cat' | 'puzzle' | 'block_blast' | 'knife_hit' | 'wheel';
+const WordChainGame = React.lazy(() => import('./WordChainGame').then(m => ({default: m.WordChainGame})));
+
+type PlayableGameId = 'word_chain' | 'office_cat' | 'puzzle' | 'block_blast' | 'knife_hit' | 'wheel';
 
 interface GameCatalogItem {
   id: string;
@@ -266,6 +268,7 @@ const CuteCatAvatar: React.FC<{
  * 3. Vòng Quay (Vòng Quay Trà Sữa / Nhân Phẩm)
  */
 const GAME_CATALOG: GameCatalogItem[] = [
+  { id: 'word_chain', playableId: 'word_chain', title: 'Nối Từ Mây Hồng', playersText: '2–10 người · Nhiều phòng · Có bot', badge: 'MỚI • Tiếng Việt', bgGradient: 'from-pink-100 via-rose-50 to-fuchsia-100', sceneRender: () => <div className="flex h-full items-center justify-center gap-2"><span className="text-4xl">🐰</span><span className="rounded-2xl border-2 border-pink-200 bg-white px-3 py-2 text-lg font-black text-pink-600">nối từ</span><span className="text-3xl">🌷</span></div> },
   {
     id: 'office_cat',
     playableId: 'office_cat',
@@ -416,6 +419,8 @@ interface FlyingKnifeOut {
 interface EntertainmentRoomModalProps {
   isOpen: boolean;
   onExitGameRoom: () => void;
+  roomCode: string;
+  sessionToken: string;
   currentUserId: string;
   currentNickname: string;
   members: RoomMember[];
@@ -476,6 +481,8 @@ function shortestAngleDiff(a: number, b: number): number {
 export const EntertainmentRoomModal: React.FC<EntertainmentRoomModalProps> = ({
   isOpen,
   onExitGameRoom,
+  roomCode,
+  sessionToken,
   currentUserId,
   currentNickname,
   members,
@@ -1838,6 +1845,7 @@ export const EntertainmentRoomModal: React.FC<EntertainmentRoomModalProps> = ({
   };
 
   if (!isOpen) return null;
+  if (activeView === 'word_chain') return <React.Suspense fallback={<div className="fixed inset-0 z-40 grid place-items-center bg-pink-50 font-bold text-pink-700">Đợi Mây một chút…</div>}><WordChainGame roomCode={roomCode} sessionToken={sessionToken} currentNickname={currentNickname} onBack={() => setActiveView('lobby')} /></React.Suspense>;
 
   const otherMembers = members.filter((m) => m.userId !== currentUserId);
   const openGiftRequestsCount = giftRequests.filter((r) => r.status === 'open').length;

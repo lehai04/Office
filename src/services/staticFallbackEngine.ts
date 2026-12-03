@@ -1423,6 +1423,18 @@ export async function handleStaticFallbackRequest<T>(
 
   memberRecord.lastSeenAt = new Date().toISOString();
 
+  if (subPath === 'word-chain' && (method === 'GET' || method === 'POST')) {
+    const { runWordChain } = await import('../../server/word-chain');
+    const run = () => {
+      const key = 'office-word-chain-state:' + room.id;
+      const groups = JSON.parse(localStorage.getItem(key) || '{}');
+      const result = runWordChain(groups, {id: account.userId, name: memberRecord.nickname}, method, urlObj.searchParams, body);
+      localStorage.setItem(key, JSON.stringify(groups));
+      return result as unknown as T;
+    };
+    return navigator.locks ? navigator.locks.request('word-chain:' + room.id, run) : run();
+  }
+
   if (subPath === 'state' && method === 'GET') {
     const roomState = buildRoomStatePayload(db, room);
     const recentMessages = db.messages.filter((m) => m.roomId === room.id).slice(-60);
