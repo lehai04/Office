@@ -11,3 +11,27 @@
 
 .word-chain{position:fixed;inset:0;z-index:45;overflow:auto;overscroll-behavior:contain}.word-chain .office-back{font-size:14px;color:#923357;white-space:nowrap}.word-chain .shell{min-height:100%}.word-chain .topbar{gap:12px}.word-chain .modal-backdrop{z-index:60}@media(max-width:740px){.word-chain .topbar{flex-wrap:wrap;height:auto;min-height:90px;padding:12px 0}.word-chain .nav{gap:8px}.word-chain .office-back{font-size:12px}.word-chain .brand small{display:none}}
 .word-chain .local-mode-note{margin:12px 0;padding:12px 16px;border:1px solid #efc8da;background:#fff0f6;border-radius:12px;font-size:14px;line-height:1.6}
+/* Inspired by the supplied speed-play and versus references. */
+.word-chain .play-card{border:3px solid #ffc1db;background:#fff;position:relative}
+.word-chain .play-top{min-height:92px;align-items:flex-start}
+.word-chain .timer{width:82px;height:82px;border-radius:50%;display:flex;flex-direction:column;justify-content:center;gap:0;background:radial-gradient(closest-side,white 78%,transparent 80%),conic-gradient(#ff4794 var(--timer-progress,100%),#ffe0ed 0);color:#ca1462}
+.word-chain .timer>b{font:800 35px/1 'Baloo 2',sans-serif}
+.word-chain .timer small{font-size:14px;color:#944064}
+.word-chain .timer.urgent{color:#df3153}
+.word-chain .correct-count{display:flex;align-items:center;justify-content:center;gap:10px;width:max-content;max-width:100%;margin:-78px auto 28px;background:#ff4794;color:white;padding:9px 27px;border-radius:40px;box-shadow:0 5px 0 #ce2468;font:800 31px 'Baloo 2',sans-serif}
+.word-chain .correct-count span{font:800 16px 'Nunito',sans-serif}
+.word-chain .word-history{height:285px;padding:14px 8px}
+.word-chain .word-row b{font-size:29px}
+.word-chain .word-row small{font-size:12px}
+.word-chain .word-row>div{padding:10px 20px;background:#ffe2ef}
+.word-chain .word-face{width:49px;height:49px;font-size:33px;background:#f4e4ff}
+.word-chain .word-row.passed b{font-size:14px}
+.word-chain .next-word{margin:13px auto 18px;padding:12px 20px;border:2px solid #ffc1db;border-radius:40px;background:white;font-size:17px;text-align:center;flex-wrap:wrap}
+.word-chain .next-word strong{font-size:35px;color:#cc1463}
+.word-chain .word-form input{height:69px;border:3px solid #ff65a3;font-size:21px;border-radius:20px}
+.word-chain .word-form .primary{font-size:19px;border-radius:19px;background:#ff4794}
+.word-chain .players-card{border:3px solid #ffc1db}
+.word-chain .players-card h2{font-size:23px;color:#c41663}
+.word-chain .score{font-size:28px}
+.word-chain .recent-matches{padding:22px 10px 30px}.word-chain .recent-matches h2{font-size:24px;color:#b32c69;margin-bottom:15px}.word-chain .recent-matches>div{display:grid;grid-template-columns:1fr 1fr;gap:12px}.word-chain .recent-matches article{display:flex;align-items:center;gap:12px;border:1px solid #f5c9dc;border-radius:17px;background:white;padding:16px}.word-chain .recent-matches article>span{font-size:28px}.word-chain .recent-matches article div{flex:1;min-width:0}.word-chain .recent-matches strong{font-size:15px;color:#b32c69}.word-chain .recent-matches p{font-size:12px;color:#a88499}.word-chain .recent-matches article>b{font-size:14px;color:#c41663}
+@media(max-width:740px){.word-chain .play-card{padding:15px}.word-chain .timer{width:69px;height:69px}.word-chain .timer>b{font-size:29px}.word-chain .correct-count{font-size:25px;padding:8px 15px;margin-top:-72px;margin-bottom:27px}.word-chain .correct-count span{font-size:13px}.word-chain .play-top{min-height:84px}.word-chain .word-row b{font-size:25px}.word-chain .word-history{height:245px}.word-chain .next-word{font-size:14px;padding:10px 12px;gap:5px}.word-chain .next-word strong{font-size:29px}.word-chain .word-form input{height:59px;font-size:16px}.word-chain .recent-matches>div{grid-template-columns:1fr}.word-chain .players-card h2{font-size:21px}.word-chain .time-options{flex-wrap:wrap}.word-chain .time-options button{min-width:50px}}
