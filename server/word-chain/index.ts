@@ -1,11 +1,11 @@
-import { dictionary, start, submit, pass, tick, publicRoom, type Room, type Player } from './engine';
+import { dictionary, start, submit, pass, tick, publicRoom, finish, type Room, type Player } from './engine';
 export type WordChainRooms=Record<string,Room>;
 const clean=(s:unknown,n=24)=>String(s||'').normalize('NFC').trim().slice(0,n);
 export function runWordChain(groups:WordChainRooms,actor:{id:string;name:string},method:string,query:URLSearchParams,b:Record<string,any>={},now=Date.now()){
  const response=(r:Room,leave=false)=>({room:publicRoom(r),me:leave?null:r.players.find(p=>p.id===actor.id)?.id,now,words:dictionary.size});
  if(method==='GET'){
   const code=query.get('room')?.toUpperCase();
-  if(!code)return {rooms:Object.values(groups).filter(r=>r.players.length>0).map(r=>({code:r.code,name:r.name,count:r.players.length,status:r.status,seconds:r.seconds})),words:dictionary.size,recent:Object.values(groups).filter(r=>r.status==='finished'&&r.winner).slice(-8).reverse().map(r=>({code:r.code,name:r.name,winner:r.winner,score:Math.max(...r.players.map(p=>p.score))}))};
+  if(!code)return {rooms:Object.values(groups).filter(r=>r.players.length>0).map(r=>({code:r.code,name:r.name,count:r.players.length,status:r.status,seconds:r.seconds,mode:r.mode||'classic'})),words:dictionary.size,recent:Object.values(groups).filter(r=>r.status==='finished'&&r.winner).slice(-8).reverse().map(r=>({code:r.code,name:r.name,winner:r.winner,mode:r.mode||'classic',score:r.players.find(p=>p.name===r.winner)?.score??0}))};
   if(!Object.hasOwn(groups,code))throw Error('Không tìm thấy phòng. Kiểm tra lại mã nhé!');
   const r=groups[code];tick(r,now);return response(r);
  }
@@ -14,7 +14,7 @@ export function runWordChain(groups:WordChainRooms,actor:{id:string;name:string}
   if(Object.values(groups).some(r=>r.status==='playing'&&r.players.some(p=>p.id===actor.id)))throw Error('Bạn đang trong một ván khác. Rời phòng trước nhé!');
   if(Object.keys(groups).length>=200)throw Error('Văn phòng đang có nhiều phòng chơi. Hãy vào một phòng đang mở nhé!');
   const p=player();let code;do{code=crypto.randomUUID().replace(/-/g,'').slice(0,6).toUpperCase();}while(Object.hasOwn(groups,code));
-  const r:Room={code,name:clean(b.roomName,36)||`Nhà của ${p.name}`,host:p.id,players:[p],status:'waiting',seconds:[15,20,30,45,60].includes(Number(b.seconds))?Number(b.seconds):20,turn:0,deadline:0,botAt:0,current:'',history:[],used:[],round:0};
+  const r:Room={code,name:clean(b.roomName,36)||`Nhà của ${p.name}`,host:p.id,players:[p],mode:['classic','speed','versus'].includes(b.mode)?b.mode:'classic',status:'waiting',seconds:[15,20,30,45,60].includes(Number(b.seconds))?Number(b.seconds):(b.mode==='speed'?15:20),turn:0,deadline:0,botAt:0,current:'',history:[],used:[],round:0};
   if(b.bot)r.players.push({id:crypto.randomUUID(),name:'Mochi',avatar:6,bot:true,score:0,lives:3});groups[code]=r;return response(r);
  }
  const code=clean(b.code,6).toUpperCase();if(!Object.hasOwn(groups,code))throw Error('Không tìm thấy phòng này.');
@@ -32,8 +32,8 @@ export function runWordChain(groups:WordChainRooms,actor:{id:string;name:string}
    if(!r.host){delete groups[code];return response({...r,players:[],status:'finished'},true);}
    if(r.status==='playing'){
     const index=r.players.findIndex(x=>x.id===currentId);r.turn=index>=0?index:Math.min(r.turn,r.players.length-1);
-    if(index<0){let n=0;while(r.players[r.turn]?.lives===0&&n++<r.players.length)r.turn=(r.turn+1)%r.players.length;r.deadline=now+r.seconds*1000;r.botAt=now+2500;}
-    if(r.players.filter(x=>x.lives>0).length<=1){r.status='finished';r.winner=[...r.players].sort((a,b)=>b.score-a.score)[0]?.name;}
+    if(index<0){let n=0;while(r.players[r.turn]?.lives===0&&n++<r.players.length)r.turn=(r.turn+1)%r.players.length;if(r.mode==='speed'){r.speedEndsAt=now+120000;r.used=[r.current];}r.deadline=now+r.seconds*1000;r.botAt=now+2500;}
+    if(r.mode==='speed'?!r.players.some(x=>x.lives>0):r.players.filter(x=>x.lives>0).length<=1)finish(r);
    }
   }else if(['bot','removeBot','start'].includes(b.action)){
    if(r.host!==p.id)throw Error('Chỉ chủ phòng mới thực hiện được nhé.');if(r.status==='playing')throw Error('Chờ ván kết thúc nhé.');
