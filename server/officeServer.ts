@@ -1,3 +1,4 @@
+import { runWordChain, type WordChainRooms } from './word-chain';
 import { ALL_PET_BREEDS } from '../src/utils/officeCatsData';
 import { PET_EVENTS, type PetEvent, type PrivateChatInvite } from '../src/utils/officeSocial';
 import { isOfficeMood, type OfficePresence, type PrivateChatGroup, type PrivateChatMessage } from '../src/utils/officeSocial';
@@ -107,6 +108,7 @@ interface DatabaseSchema {
   altars?: Record<string, RoomAltarState>;
   legacyRoomData?: Record<string, unknown>;
   shops?: Record<string, Record<string, StoredShop>>;
+  wordChain?: Record<string, WordChainRooms>;
   boxing?: Record<string, BoxingState>;
   privateChats?: Record<string, Record<string, StoredPrivateChat>>;
   vggMeritBatch?: { members: number; records: number; credited: number; skipped: number; gift: number };
@@ -1277,6 +1279,20 @@ export async function handleApiRequest(
       if (body && !error) broadcastToRoom(room.id, { type: 'shop_updated' });
       if (altarBalanceChanged) broadcastToRoom(room.id, { type: 'altar_updated' }, (client) => client.userId === account.userId);
       sendJson(res, error ? 409 : 200, error ? { message: error } : roomShopView(room, account.userId));
+      return true;
+    }
+
+    if (subPath === 'word-chain' && (method === 'GET' || method === 'POST')) {
+      const body = method === 'POST' ? await readJsonBody(req) : {};
+      const groups = (db.wordChain ??= {})[room.id] ??= {};
+      const before = JSON.stringify(groups);
+      try {
+        const view = runWordChain(groups, {id: account.userId, name: memberRecord.nickname}, method, urlObj.searchParams, body);
+        if (JSON.stringify(groups) !== before) saveDatabase(db, true);
+        sendJson(res, 200, view);
+      } catch (error) {
+        sendJson(res, 400, {message: error instanceof Error ? error.message : 'Không cập nhật được phòng nối từ.'});
+      }
       return true;
     }
 
