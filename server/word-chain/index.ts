@@ -5,7 +5,7 @@ export function runWordChain(groups:WordChainRooms,actor:{id:string;name:string}
  const response=(r:Room,leave=false)=>({room:publicRoom(r),me:leave?null:r.players.find(p=>p.id===actor.id)?.id,now,words:dictionary.size});
  if(method==='GET'){
   const code=query.get('room')?.toUpperCase();
-  if(!code)return {rooms:Object.values(groups).filter(r=>r.players.length>0).map(r=>({code:r.code,name:r.name,count:r.players.length,status:r.status,seconds:r.seconds})),words:dictionary.size};
+  if(!code)return {rooms:Object.values(groups).filter(r=>r.players.length>0).map(r=>({code:r.code,name:r.name,count:r.players.length,status:r.status,seconds:r.seconds})),words:dictionary.size,recent:Object.values(groups).filter(r=>r.status==='finished'&&r.winner).slice(-8).reverse().map(r=>({code:r.code,name:r.name,winner:r.winner,score:Math.max(...r.players.map(p=>p.score))}))};
   if(!Object.hasOwn(groups,code))throw Error('Không tìm thấy phòng. Kiểm tra lại mã nhé!');
   const r=groups[code];tick(r,now);return response(r);
  }
@@ -14,7 +14,7 @@ export function runWordChain(groups:WordChainRooms,actor:{id:string;name:string}
   if(Object.values(groups).some(r=>r.status==='playing'&&r.players.some(p=>p.id===actor.id)))throw Error('Bạn đang trong một ván khác. Rời phòng trước nhé!');
   if(Object.keys(groups).length>=200)throw Error('Văn phòng đang có nhiều phòng chơi. Hãy vào một phòng đang mở nhé!');
   const p=player();let code;do{code=crypto.randomUUID().replace(/-/g,'').slice(0,6).toUpperCase();}while(Object.hasOwn(groups,code));
-  const r:Room={code,name:clean(b.roomName,36)||`Nhà của ${p.name}`,host:p.id,players:[p],status:'waiting',seconds:[15,30,45,60].includes(Number(b.seconds))?Number(b.seconds):30,turn:0,deadline:0,botAt:0,current:'',history:[],used:[],round:0};
+  const r:Room={code,name:clean(b.roomName,36)||`Nhà của ${p.name}`,host:p.id,players:[p],status:'waiting',seconds:[15,20,30,45,60].includes(Number(b.seconds))?Number(b.seconds):20,turn:0,deadline:0,botAt:0,current:'',history:[],used:[],round:0};
   if(b.bot)r.players.push({id:crypto.randomUUID(),name:'Mochi',avatar:6,bot:true,score:0,lives:3});groups[code]=r;return response(r);
  }
  const code=clean(b.code,6).toUpperCase();if(!Object.hasOwn(groups,code))throw Error('Không tìm thấy phòng này.');
