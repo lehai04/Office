@@ -1436,9 +1436,11 @@ export async function handleStaticFallbackRequest<T>(
     const run = () => withOfflineVocabulary(room.id,v=>{
       const key = 'office-word-chain-state:' + room.id;
       const groups = JSON.parse(localStorage.getItem(key) || '{}');
-      const result = runWordChain(groups, {id: account.userId, name: memberRecord.nickname}, method, urlObj.searchParams, body,Date.now(),v);
-      localStorage.setItem(key, JSON.stringify(groups));
-      return result as unknown as T;
+      try {
+        return runWordChain(groups, {id: account.userId, name: memberRecord.nickname}, method, urlObj.searchParams, body,Date.now(),v) as unknown as T;
+      } finally {
+        localStorage.setItem(key, JSON.stringify(groups));
+      }
     });
     return navigator.locks ? navigator.locks.request('word-chain:' + room.id, run) : run();
   }

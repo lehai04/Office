@@ -1306,6 +1306,8 @@ export async function handleApiRequest(
         if (JSON.stringify(groups) !== before) saveDatabase(db, true);
         sendJson(res, 200, view);
       } catch (error) {
+        // A late/invalid command may still settle an expired turn. Persist that result.
+        if (JSON.stringify(groups) !== before) saveDatabase(db, true);
         sendJson(res, 400, {message: error instanceof Error ? error.message : 'Không cập nhật được phòng nối từ.'});
       }
       return true;

@@ -17,8 +17,9 @@ cmd({action:'start',code:'MAY123'});
 assert.equal(room.players[0].name,'LeLe');
 assert.equal(groups.MAY123.deadline,21000);
 tick(groups.MAY123,21000);
-assert.equal(groups.MAY123.players[0].lives,2);
-assert.equal(groups.MAY123.deadline,41000);
+assert.equal(groups.MAY123.players[0].lives,0);
+assert.equal(groups.MAY123.status,'finished');
+assert.equal(groups.MAY123.winnerId,guest.id);
 cmd({action:'leave',code:'MAY123'},21000);
 
 const solo=cmd({action:'create',solo:true,seconds:15},22000);
