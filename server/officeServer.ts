@@ -8,7 +8,7 @@ import { isOfficeAction, type OfficeActionEvent } from '../src/utils/officeShop'
 import { BOXING } from '../src/utils/boxing';
 import { activeFighters, boxingView, createBoxingState, punch, recoverFish, updateFighter, type BoxingState } from './boxing';
 import { restoreShop, runShopCommand, type StoredShop } from './officeShop';
-import { SHOP_OFFERINGS, equippedItems, type RoomShopView, type ShopConsumable } from '../src/utils/officeShop';
+import { OFFICE_SHOP, SHOP_OFFERINGS, equippedAppearance, type RoomShopView, type ShopConsumable } from '../src/utils/officeShop';
 import { calculateDonationMerit, createDefaultWalletState, settlePastMonthsSalary, type DonationRecord, type RoomDonationBoxState } from '../src/utils/officeEconomyData';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -374,7 +374,7 @@ function roomShopView(room: RoomInfo, userId: string): RoomShopView {
   const { shops, stored, ledger } = getRoomShop(room, userId);
   const members = db.roomMembers.filter((member) => member.roomId === room.id);
   const appearances = Object.fromEntries(members.flatMap((member) =>
-    shops[member.userId] ? [[member.userId, equippedItems(shops[member.userId].state)]] : []));
+    shops[member.userId] ? [[member.userId, equippedAppearance(shops[member.userId].state)]] : []));
   const decorations = members.flatMap((member) => {
     const seat = db.seats.find((entry) => entry.roomId === room.id && entry.occupiedByUserId === member.userId);
     return (shops[member.userId]?.state.decorations ?? []).filter((placed) => !placed.seatId || placed.seatId === seat?.seatId);
@@ -831,7 +831,7 @@ export async function handleApiRequest(
       return true;
     }
     if (pathname === '/api/health' && method === 'GET') {
-      sendJson(res, 200, { ok: true, mode: 'local_server' });
+      sendJson(res, 200, { ok: true, mode: 'local_server', shopItems: Object.keys(OFFICE_SHOP), shopFeatures: ['ao_dai_colors'] });
       return true;
     }
 
@@ -1406,7 +1406,7 @@ export async function handleApiRequest(
           error = 'Bạn không có vật phẩm này trong túi.';
         }
       }
-      if (body && !error) error = updateAltar(altar, memberRecord, body, now, item);
+      if (body && !error) error = updateAltar(altar, memberRecord, body, now, item, room.managerUserId);
       if (settled || (body && !error)) saveDatabase(db, true);
       const started = body?.action === 'start' && !error
         ? altar.rituals.find((ritual) => ritual.id === body.id && ritual.userId === account.userId) : undefined;
@@ -1422,7 +1422,7 @@ export async function handleApiRequest(
           if (db.altars?.[room.id] === altar && settleRoomAltar(room.id, altar, Date.now())) saveDatabase(db, true);
         }, Math.max(1, started.finishAt - Date.now() + 10)).unref();
       }
-      sendJson(res, error ? 409 : 200, { ...altarView(altar, account.userId, now), error });
+      sendJson(res, error ? 409 : 200, { ...altarView(altar, account.userId, now, room.managerUserId), error });
       return true;
     }
 
@@ -1645,6 +1645,7 @@ export async function handleApiRequest(
 
       room.managerUserId = targetMember.userId;
       saveDatabase(db, true);
+      broadcastToRoom(room.id, { type: 'altar_updated' });
 
       const roomState = buildRoomStatePayload(room);
       broadcastToRoom(room.id, {
@@ -2182,6 +2183,14 @@ export async function handleApiRequest(
           });
           return true;
         }
+        const now = Date.now();
+        if (typeof voteBody.roundEndsAt === 'number' &&
+          (activeCase.quickVote?.endsAt !== voteBody.roundEndsAt || now >= voteBody.roundEndsAt)) {
+          sendJson(res, 409, {
+            error: { code: 'VOTE_ALREADY_CLOSED', message: 'Lượt bình chọn này đã hết giờ. Hãy xem kết quả rồi mở lượt mới.' },
+          });
+          return true;
+        }
         const suspectInput = typeof voteBody.suspectName === 'string' ? voteBody.suspectName : '';
         const resolved = resolveSuspectByInput(roomMembersList, suspectInput);
         if (!resolved.ok) {
@@ -2191,7 +2200,9 @@ export async function handleApiRequest(
           return true;
         }
 
-        submitDonationCaseVote(activeCase, account.userId, resolved.member.userId, Date.now());
+        if (submitDonationCaseVote(activeCase, account.userId, resolved.member.userId, now)) {
+          postNpcChat('🗳️ [VỤ ÁN CÔNG ĐỨC] Vừa mở lượt bình chọn 5 giây. Mở Bảng vụ án để bỏ phiếu.');
+        }
         saveDatabase(db, true);
         if (officeStorage) await settleOfficeAlarms();
 

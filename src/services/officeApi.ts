@@ -620,11 +620,12 @@ export async function voteDonationCaseApi(
   roomCode: string,
   suspectName: string,
   sessionToken: string,
-  caseId?: string
+  caseId?: string,
+  roundEndsAt?: number
 ): Promise<DonationCaseApiResponse> {
   return apiFetch(
     `/api/rooms/${encodeURIComponent(roomCode)}/donation-case/vote`,
-    { method: 'POST', body: JSON.stringify({ suspectName, caseId }) },
+    { method: 'POST', body: JSON.stringify({ suspectName, caseId, roundEndsAt }) },
     sessionToken
   );
 }
@@ -640,11 +641,8 @@ export async function tickDonationCaseApi(
   );
 }
 
-/** Room-scoped word chain uses the same authenticated Office API and fallback. */
-export function wordChainApi(roomCode:string,token:string,query='',body?:Record<string,unknown>){
- return apiFetch<any>(`/api/rooms/${encodeURIComponent(roomCode)}/word-chain${query}`,body?{method:'POST',body:JSON.stringify(body)}:{},token);
-}
-
 export function vocabularyApi(roomCode:string,token:string,query='',body?:Record<string,unknown>){
  return apiFetch<any>(`/api/rooms/${encodeURIComponent(roomCode)}/word-chain/vocabulary${query}`,body?{method:'POST',body:JSON.stringify(body)}:{},token);
 }
+
+export function wordChainApi(roomCode:string,token:string,query='',body?:Record<string,unknown>){return apiFetch<any>(`/api/rooms/${encodeURIComponent(roomCode)}/word-chain${query}`,body?{method:'POST',body:JSON.stringify(body)}:{},token);}

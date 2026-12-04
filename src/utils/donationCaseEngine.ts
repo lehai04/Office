@@ -4,6 +4,7 @@ import type { AvatarGender, RoomMember } from '../types/office';
 export const CASE_PHASE_DURATION_MS = 5 * 60 * 1000; // 5 phút mỗi đợt
 export const CASE_TOTAL_DURATION_MS = 30 * 60 * 1000; // 30 phút tổng cộng
 const QUICK_VOTE_DURATION_MS = 5_000;
+export const DONATION_CASE_WRONG_VOTE_LIMIT = 5;
 const CASE_RESULT_DISPLAY_MS = 10_000;
 
 // Cấu hình kinh tế mặc định (xu ảo Office & điểm Công đức)
@@ -23,6 +24,8 @@ export type DonationCaseStatus =
   | 'caught'
   | 'escaped';
 
+type QuickVoteResult = 'correct' | 'incorrect' | 'no_majority';
+
 export interface ThiefSnapshot {
   userId: string;
   nickname: string;
@@ -39,7 +42,8 @@ export interface CaseClue {
 
 export interface CaseSettlementSummary {
   outcome: 'caught' | 'escaped';
-  thiefNickname?: string; // Chỉ có khi caught
+  thiefNickname?: string; // Chỉ có khi đã công bố danh tính
+  thiefMemberTag?: string;
   actualRefundedVnd: number;
   actualCompensatedTotalVnd: number;
   actualFinedTotalVnd: number;
@@ -66,7 +70,8 @@ export interface DonationCaseServerRecord {
   settlementSummary: CaseSettlementSummary | null;
   resolvedAt: number | null;
   quickVote?: { endsAt: number; votes: Record<string, string> };
-  lastQuickVoteResult?: 'correct' | 'incorrect';
+  lastQuickVoteResult?: QuickVoteResult;
+  wrongVoteCount?: number;
   queuedCases?: DonationCaseServerRecord[];
   revision?: number;
 }
@@ -88,7 +93,8 @@ export interface PublicDonationCaseView {
   caughtThiefNickname: string | null;
   settlementSummary: CaseSettlementSummary | null;
   quickVoteEndsAt: number | null;
-  lastQuickVoteResult: 'correct' | 'incorrect' | null;
+  lastQuickVoteResult: QuickVoteResult | null;
+  wrongVoteCount?: number;
   queuedCaseCount: number;
 }
 
@@ -131,10 +137,12 @@ export function submitDonationCaseVote(
   voterId: string,
   suspectId: string,
   nowMs: number
-): void {
+): boolean {
+  const opened = !caseRec.quickVote;
   caseRec.quickVote ??= { endsAt: nowMs + QUICK_VOTE_DURATION_MS, votes: {} };
   caseRec.quickVote.votes[voterId] = suspectId;
   caseRec.revision = (caseRec.revision ?? 0) + 1;
+  return opened;
 }
 
 export interface UserEconomyLedgerEntry {
@@ -475,10 +483,11 @@ export function advanceDonationCaseByTime(
   const quickVote = caseRec.quickVote;
   if (isDonationCaseOpen(caseRec) && quickVote) {
     if (nowMs < quickVote.endsAt) return false;
-    const correct = tallyMajorityWinner(quickVote.votes) === caseRec.thiefSnapshot.userId;
+    const winner = tallyMajorityWinner(quickVote.votes);
+    const correct = winner === caseRec.thiefSnapshot.userId;
     delete caseRec.quickVote;
     caseRec.revision = (caseRec.revision ?? 0) + 1;
-    caseRec.lastQuickVoteResult = correct ? 'correct' : 'incorrect';
+    caseRec.lastQuickVoteResult = correct ? 'correct' : winner ? 'incorrect' : 'no_majority';
     if (correct) {
       caseRec.status = 'caught';
       caseRec.resolvedAt = nowMs;
@@ -488,7 +497,25 @@ export function advanceDonationCaseByTime(
       );
       return true;
     }
-    callbacks.onPostNpcChat('🕵️ [VỤ ÁN CÔNG ĐỨC] Bình chọn chưa đúng. Có thể mở lượt bình chọn mới.');
+    if (winner) {
+      caseRec.wrongVoteCount = (caseRec.wrongVoteCount ?? 0) + 1;
+      if (caseRec.wrongVoteCount >= DONATION_CASE_WRONG_VOTE_LIMIT) {
+        caseRec.status = 'escaped';
+        caseRec.resolvedAt = nowMs;
+        settleCaseRewardsAndPenalties(caseRec, 'escaped', callbacks);
+        const { nickname, memberTag } = caseRec.thiefSnapshot;
+        caseRec.settlementSummary!.thiefNickname = nickname;
+        caseRec.settlementSummary!.thiefMemberTag = memberTag;
+        callbacks.onPostNpcChat(
+          `💨 [VỤ ÁN CÔNG ĐỨC] Đã bình chọn sai ${DONATION_CASE_WRONG_VOTE_LIMIT} lần. Kẻ trộm đã thoát: "${nickname}" (${memberTag}).`
+        );
+        return true;
+      }
+    }
+    const result = winner
+      ? `Người được chọn không phải kẻ trộm (${caseRec.wrongVoteCount}/${DONATION_CASE_WRONG_VOTE_LIMIT} lần đoán sai).`
+      : 'Phiếu bị chia, chưa ai có quá nửa số phiếu.';
+    callbacks.onPostNpcChat(`🕵️ [VỤ ÁN CÔNG ĐỨC] ${result} Có thể mở lượt bình chọn mới.`);
     changed = true;
   }
   if (caseRec.status !== 'investigating' || !caseRec.policeReportedAt) {
@@ -601,6 +628,7 @@ export function toPublicDonationCaseView(
         : null,
     quickVoteEndsAt: caseRec.quickVote?.endsAt ?? null,
     lastQuickVoteResult: caseRec.lastQuickVoteResult ?? null,
+    wrongVoteCount: caseRec.wrongVoteCount ?? 0,
     queuedCaseCount: caseRec.queuedCases?.length ?? 0,
   };
 }

@@ -211,12 +211,17 @@ function createTestCase(t0: number): DonationCaseServerRecord {
 
   assert.equal(queueDonationCase(first, second), first);
   assert.equal(toPublicDonationCaseView(first, 'u2', 'LeLe', members)?.queuedCaseCount, 1);
-  submitDonationCaseVote(first, 'u3', 'u2', start);
-  submitDonationCaseVote(first, 'abbot', 'u2', start + 1_000);
+  assert.equal(submitDonationCaseVote(first, 'u3', 'u2', start), true);
+  assert.equal(submitDonationCaseVote(first, 'abbot', 'thief', start + 500), false);
   assert.equal(nextDonationCaseUpdateAt(first), start + 5_000);
   assert.equal(advanceDonationCaseByTime(first, start + 4_999, callbacks), false);
 
   assert.equal(advanceDonationCaseByTime(first, start + 5_000, callbacks), true);
+  assert.equal(first.lastQuickVoteResult, 'no_majority');
+  assert.equal(first.status, 'stolen_unreported');
+
+  assert.equal(submitDonationCaseVote(first, 'u3', 'u2', start + 5_001), true);
+  assert.equal(advanceDonationCaseByTime(first, start + 10_001, callbacks), true);
   const wrong = toPublicDonationCaseView(first, 'u3', 'Cá chép', members);
   assert.equal(wrong?.lastQuickVoteResult, 'incorrect');
   assert.equal(wrong?.quickVoteEndsAt, null);
@@ -224,12 +229,12 @@ function createTestCase(t0: number): DonationCaseServerRecord {
   assert.equal(first.status, 'stolen_unreported');
   assert.equal(refunded, 0);
 
-  submitDonationCaseVote(first, 'u3', 'thief', start + 5_001);
-  assert.equal(advanceDonationCaseByTime(first, start + 10_001, callbacks), true);
+  submitDonationCaseVote(first, 'u3', 'thief', start + 10_002);
+  assert.equal(advanceDonationCaseByTime(first, start + 15_002, callbacks), true);
   assert.equal(first.status, 'caught');
   assert.equal(first.lastQuickVoteResult, 'correct');
   assert.equal(refunded, first.stolenAmountVnd);
-  assert.equal(advanceDonationCaseByTime(first, start + 10_002, callbacks), false);
+  assert.equal(advanceDonationCaseByTime(first, start + 15_003, callbacks), false);
   assert.equal(refunded, first.stolenAmountVnd);
 
   const promoteAt = nextDonationCaseUpdateAt(first);
@@ -237,6 +242,46 @@ function createTestCase(t0: number): DonationCaseServerRecord {
   assert.equal(nextDonationCase(first, promoteAt - 1), first);
   assert.equal(nextDonationCase(first, promoteAt), second);
   assert.equal(second.status, 'stolen_unreported');
+}
+
+// 7. Chỉ công bố danh tính khi lượt sai thứ năm đã được chốt.
+{
+  const start = 40_000_000;
+  const c = createTestCase(start);
+  const ledger: RoomEconomyLedger = { abbotStealCount: 1, users: {} };
+  const chats: string[] = [];
+  const callbacks = {
+    onPostNpcChat: (message: string) => chats.push(message),
+    onAdjustDonationBox: () => {},
+    getUserLedger: (uid: string) => ensureUserLedger(ledger, uid),
+  };
+  const view = () => toPublicDonationCaseView(c, 'u3', 'Cá chép', members);
+  for (let round = 0; round < 4; round++) {
+    const at = start + round * 6_000;
+    assert.equal(submitDonationCaseVote(c, 'u3', 'u2', at), true);
+    advanceDonationCaseByTime(c, at + 5_000, callbacks);
+    assert.equal(view()?.wrongVoteCount, round + 1);
+    assert.equal(view()?.settlementSummary, null);
+  }
+  const tieAt = start + 24_000;
+  assert.equal(submitDonationCaseVote(c, 'u3', 'u2', tieAt), true);
+  assert.equal(submitDonationCaseVote(c, 'abbot', 'thief', tieAt + 1), false);
+  advanceDonationCaseByTime(c, tieAt + 5_000, callbacks);
+  assert.equal(view()?.lastQuickVoteResult, 'no_majority');
+  assert.equal(view()?.wrongVoteCount, 4);
+  assert.equal(chats.some((message) => message.includes('#AAAA')), false);
+
+  const lastAt = start + 30_000;
+  assert.equal(submitDonationCaseVote(c, 'u3', 'u2', lastAt), true);
+  assert.equal(advanceDonationCaseByTime(c, lastAt + 4_999, callbacks), false);
+  assert.equal(view()?.settlementSummary, null);
+  assert.equal(advanceDonationCaseByTime(c, lastAt + 5_000, callbacks), true);
+  assert.equal(c.status, 'escaped');
+  assert.equal(view()?.wrongVoteCount, 5);
+  assert.equal(view()?.settlementSummary?.thiefNickname, 'LeLe');
+  assert.equal(view()?.settlementSummary?.thiefMemberTag, '#AAAA');
+  assert.equal(advanceDonationCaseByTime(c, lastAt + 5_001, callbacks), false);
+  assert.equal(chats.filter((message) => message.includes('LeLe') && message.includes('#AAAA')).length, 1);
 }
 
 console.log('✅ All Vụ án Hòm Công Đức unit tests passed!');
