@@ -28,3 +28,7 @@ server/data/db.json
 
 # TypeScript incremental build cache
 *.tsbuildinfo
+
+# Vocabulary runtime and download cache
+server/data/vocabulary.sqlite*
+server/word-chain/data/raw/

@@ -1423,15 +1423,23 @@ export async function handleStaticFallbackRequest<T>(
 
   memberRecord.lastSeenAt = new Date().toISOString();
 
+  if (subPath === 'word-chain/vocabulary' && (method === 'GET' || method === 'POST')) {
+    const {hydrateVocabulary}=await import('../../server/word-chain/vocabulary/core');await hydrateVocabulary();
+    const [{withOfflineVocabulary},{vocabularyAction}]=await Promise.all([import('./vocabularyOffline'),import('../../server/word-chain/vocabulary/service')]);
+    if(['sync','learn','schedule','discover'].includes(String(body.action)))throw createApiError(400,'SERVER_REQUIRED','Thu thập và cập nhật theo lịch cần máy chủ Office. Kho có sẵn, đề xuất và kiểm duyệt vẫn dùng được trên thiết bị.');
+    return withOfflineVocabulary(room.id,v=>({...vocabularyAction(v,account.userId,true,method,urlObj.searchParams,body),offline:true})) as Promise<T>;
+  }
+
   if (subPath === 'word-chain' && (method === 'GET' || method === 'POST')) {
     const { runWordChain } = await import('../../server/word-chain');
-    const run = () => {
+    const {withOfflineVocabulary}=await import('./vocabularyOffline');
+    const run = () => withOfflineVocabulary(room.id,v=>{
       const key = 'office-word-chain-state:' + room.id;
       const groups = JSON.parse(localStorage.getItem(key) || '{}');
-      const result = runWordChain(groups, {id: account.userId, name: memberRecord.nickname}, method, urlObj.searchParams, body);
+      const result = runWordChain(groups, {id: account.userId, name: memberRecord.nickname}, method, urlObj.searchParams, body,Date.now(),v);
       localStorage.setItem(key, JSON.stringify(groups));
       return result as unknown as T;
-    };
+    });
     return navigator.locks ? navigator.locks.request('word-chain:' + room.id, run) : run();
   }
 

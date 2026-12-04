@@ -1,0 +1,76 @@
+import {hydrateVocabulary} from '../server/word-chain/vocabulary/core';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import {Vocabulary,makeEntry,emptyState} from '../server/word-chain/vocabulary/core';
+import {normalizeVietnamese,validHeadword} from '../server/word-chain/vocabulary/normalize';
+import {evidenceFor,parseSource} from '../server/word-chain/vocabulary/collect';
+import {sources} from '../server/word-chain/vocabulary/sources';
+import {openVocabularyDatabase} from '../server/word-chain/vocabulary/node-store';
+import {createJob,syncSources} from '../server/word-chain/vocabulary/pipeline';
+import {vocabularyAction} from '../server/word-chain/vocabulary/service';
+import {analyzeGraph} from '../server/word-chain/vocabulary/graph';
+import {start,submit,finish,type Room} from '../server/word-chain/engine';
+import {chooseBotWord} from '../server/word-chain/vocabulary/bot';
+
+await hydrateVocabulary();
+assert.equal(normalizeVietnamese('  SINH   NHẬT '),'sinh nhật');
+for(const bad of ['sinh\u200B nhật','sinh 😺','добро утро','中文','sinh <script>','sinh nh\uFFFDt'])assert(!validHeadword(bad));
+const folder=fs.mkdtempSync(path.join(os.tmpdir(),'office-vocabulary-'));
+const file=path.join(folder,'vocabulary.sqlite');
+let opened=openVocabularyDatabase(file);
+try{
+ const v=new Vocabulary(opened.persistence);
+ const report=v.report();assert(report.total>80000);assert(report.withMeanings>50000);
+ assert(v.lookup('đỏ au').allowed);assert(v.lookup('đỏ au').entry!.sources.length>=2);
+ assert(!v.lookup('sinh nhat').allowed);
+ const rare=[...v.entries().values()].find(e=>e.groups.includes('archaic')&&e.status==='verified'&&e.syllables===2);assert(rare);assert(v.lexicon().words.has(rare.word));
+ const named=[...v.entries().values()].find(e=>e.groups.includes('proper-name'));assert(named);assert(!v.lookup(named.word).allowed);
+ assert([...v.lexicon().words].every(w=>w.split(' ').length===2));
+ const original=v.lookup('sinh nhật').entry!;
+ const r:Room={code:'VOCAB',host:'a',name:'Test',players:[{id:'a',name:'A',avatar:0,bot:false,score:0,lives:3},{id:'b',name:'Bot',avatar:6,bot:true,score:0,lives:3}],mode:'classic',solo:true,status:'waiting',seconds:20,turn:0,deadline:0,botAt:0,current:'',used:[],history:[],round:0};
+ start(r,1000,v);r.current='học sinh';r.used=['học sinh'];const pinned=r.dictionaryVersion!;
+ v.review('sinh nhật',{status:'invalid'},'reviewer');
+ assert(!v.lookup('sinh nhật').allowed);assert(v.lookup('sinh nhật',pinned).allowed);
+ submit(r,'sinh nhật',2000,v);assert.equal(r.players[0].score,10);assert.equal(r.deadline,22000);
+ start(r,3000,v);r.current='học sinh';r.used=['học sinh'];assert.throws(()=>submit(r,'sinh nhật',4000,v),/xác minh/);
+ v.review('sinh nhật',{status:original.status,meanings:['Nghĩa do quản trị viên chọn trong kiểm thử'],playerAllowed:true,botAllowed:true},'reviewer');
+ v.merge({word:'sinh nhật',meanings:['Nghĩa nhập mới trong kiểm thử']},original.sources);
+ assert.deepEqual(v.lookup('sinh nhật').entry!.meanings,['Nghĩa do quản trị viên chọn trong kiểm thử']);
+ assert.throws(()=>v.review('từ zzz',{status:'verified'},'reviewer'),/nguồn từ điển/);
+ for(let i=0;i<10;i++)v.suggest('sinh zzz','Nghĩa người chơi khai báo','','suggest','user-'+i);
+ assert.equal(v.lookup('sinh zzz').entry!.status,'pending');assert(!v.lookup('sinh zzz').allowed);
+ assert.throws(()=>vocabularyAction(v,'guest',false,'POST',new URLSearchParams(),{action:'review',word:'sinh nhật',patch:{status:'invalid'}}),/quyền quản trị/);
+ assert.throws(()=>v.suggest('sinh zzz','','http://127.0.0.1','suggest','guest'),/HTTPS/);
+ const imported=vocabularyAction(v,'admin',true,'POST',new URLSearchParams(),{action:'import',entries:[{word:'từ zzz',status:'verified',sources:original.sources}]}) as any;
+ assert.equal(imported.added,1);assert(!v.lookup('từ zzz').allowed);
+ const lineage=makeEntry({word:'sinh nhật'},[original.sources[0],{...original.sources[0],sourceId:'hunspell'}]);assert.equal(lineage.confidence,70);
+ const source=sources.find(s=>s.id==='wiktionary-vi')!;
+ const text=JSON.stringify({word:'đỏ au',lang_code:'vi',pos:'adj',senses:[{glosses:[v.lookup('đỏ au').entry!.meanings[0]]}]})+'\n'+JSON.stringify({word:'foreign',lang_code:'en',senses:[]})+'\n';
+ const bytes=new TextEncoder().encode(text);let at=0;const stream=new ReadableStream<Uint8Array>({pull(c){if(at>=bytes.length)c.close();else c.enqueue(bytes.slice(at,++at));}});
+ const parsed=[];for await(const item of parseSource(source,stream))parsed.push(item);
+ assert.equal(parsed.length,1);assert.equal(parsed[0].word,'đỏ au');
+ const ev=evidenceFor(source,parsed[0]);assert(ev.url.includes('vi.wiktionary.org'));assert.equal(ev.license,'CC-BY-SA-4.0');
+ const fetchedAtOnly=v.state.revision;v.merge({word:'đỏ au'},v.lookup('đỏ au').entry!.sources.map(s=>({...s,retrievedAt:new Date().toISOString()})));assert.equal(v.state.revision,fetchedAtOnly);
+ v.review('sinh nhật',{playerAllowed:false,botAllowed:true},'reviewer');start(r,5000,v);r.current='học sinh';r.used=['học sinh'];r.turn=1;submit(r,'sinh nhật',6000,v);assert.equal(r.players[1].score,10);
+ const archive=opened.persistence.loadVersion(pinned)!;opened.persistence.saveVersion({...archive,version:'old-seed:0'});assert(v.lookup('sinh nhật','old-seed:0').allowed);
+ const job=createJob(v,'test-unchanged');let requests=0;
+ await syncSources(v,job,['wiktionary-vi'],async()=>{requests++;return new Response(null,{status:304});});job.status='completed';v.save();assert.equal(requests,1);assert.equal(job.added,0);
+ const failed=createJob(v,'test-interrupted');await syncSources(v,failed,['wiktionary-vi'],async()=>new Response('bad json\n',{headers:{'content-encoding':'gzip'}}));failed.status='failed';v.save();assert(failed.errors.length);
+ const graph=analyzeGraph(v.lexicon());assert(graph.nodeCount>1000);assert(graph.deadEndCount>0);assert(graph.longChain.length>20);
+ for(const level of [1,2,3,4,5,6]){
+  const used=new Set(['học sinh']);const word=chooseBotWord(v.lexicon(), 'học sinh',used,level,v.state.stats,()=>0.6)!;
+  assert(v.lexicon().words.has(word));assert(word.startsWith('sinh '));assert(!used.has(word));
+ }
+ r.history=[{word:'học sinh',name:'Mây',kind:'start'},{word:'sinh nhật',name:'A',kind:'word',playerId:'a'},{word:'bí từ',name:'Bot',kind:'pass',playerId:'b'}];r.players[0].score=10;r.players[1].lives=0;r.status='playing';
+ finish(r,v);const usage=v.state.stats['sinh nhật'].uses;finish(r,v);assert.equal(v.state.stats['sinh nhật'].uses,usage);assert.equal(v.state.stats['sinh nhật'].botLosses,1);
+ v.save();const version=v.version;opened.db.close();opened=openVocabularyDatabase(file);const reloaded=new Vocabulary(opened.persistence);
+ assert.equal(reloaded.version,version);assert.equal(reloaded.state.suggestions.length,10);assert.equal(reloaded.state.stats['sinh nhật'].uses,usage);
+ assert(reloaded.lookup('sinh nhật',pinned).allowed);assert(reloaded.lookup('từ zzz').entry);
+ reloaded.rollback(0,'reviewer');assert(reloaded.lookup('sinh nhật').allowed);assert(!reloaded.lookup('sinh zzz').entry);assert(!reloaded.lookup('từ zzz').entry);
+ const newState=emptyState();assert.equal(newState.revision,0);
+ console.log('PASS: real sources/counts, Unicode/NFC, accents, categories, immutable match dictionary, manual review protection, untrusted imports/proposals, independent lineages, streaming parser, unchanged/error sync, graph, 6 legal bot strategies, once-only learning, SQLite reopen and rollback.');
+}finally{
+ opened.db.close();assert(path.resolve(folder).startsWith(path.resolve(os.tmpdir())+path.sep));fs.rmSync(folder,{recursive:true,force:true});
+}
