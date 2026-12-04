@@ -103,3 +103,7 @@ Mỗi nghĩa được giữ trong bằng chứng nguồn của nó. Export khôn
 Đã chạy đồng bộ Hunspell thật hai lần: lần đầu xử lý 6.642 bản ghi, thêm 0 mục mới; lần tiếp theo nhận nguồn không đổi và xử lý 0 bản ghi. Không tăng số lượng bằng bản sao. Gói Worker sau khi tách metadata khoảng 1,4 MiB gzip; catalog đầy đủ được phân phối như tài nguyên tĩnh riêng.
 
 Đã kiểm tra bản tĩnh không có API với phản hồi 405 giống GitHub Pages: tạo ván solo 20 giây, mở kho metadata, lưu kiểm duyệt “đỏ au” trong IndexedDB rồi tải lại trang; revision và lịch sử vẫn còn. Tài khoản và dữ liệu kiểm thử tách khỏi dữ liệu máy chủ thật.
+
+## Điều kiện thắng thua hiện hành
+
+Hết 20 giây chưa nối được từ hoặc chọn “Bí từ” là thua ngay. Solo/phòng hai người kết thúc ngay và đối thủ thắng, bất kể điểm số. Phòng nhiều người loại người thua ngay; người cuối cùng còn lại thắng. Không còn ba lượt sống hay điều kiện đạt 100 điểm. Kiểm tra bằng `npx tsx scripts/verify-word-chain-win-loss.ts`.
