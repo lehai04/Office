@@ -1,4 +1,6 @@
-import words from './dictionary';
+import allWords from './dictionary';
+// Standard color phrase supplied by the user; absent from upstream Viet74K.
+const words=[...new Set([...allWords.filter(w=>w.split(' ').length===2),'xanh lá'])];
 export const dictionary=new Set(words);
 const byFirst=new Map<string,string[]>();for(const w of words){const first=w.split(' ')[0];const list=byFirst.get(first)||[];list.push(w);byFirst.set(first,list);}
 export const normalize=(s:string)=>s.normalize('NFC').trim().toLocaleLowerCase('vi').replace(/\s+/g,' ');
@@ -29,6 +31,7 @@ export function pass(r:Room,now:number,reason='bí từ'){
 }
 export function submit(r:Room,word:string,now:number){
  word=normalize(word);
+ if(word.split(' ').length!==2)throw Error('Mỗi lượt chỉ được nhập đúng 2 tiếng, ví dụ: trời xanh → xanh lá.');
  if(!dictionary.has(word))throw Error('Từ này chưa có trong từ điển. Thử một từ hoặc cụm từ khác nhé!');
  if(word.split(' ')[0]!==last(r.current))throw Error(`Từ tiếp theo phải bắt đầu bằng “${last(r.current)}”.`);
  if(r.used.includes(word))throw Error('Từ này đã được dùng trong ván rồi!');
