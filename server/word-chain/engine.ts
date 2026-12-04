@@ -1,7 +1,8 @@
 import {defaultVocabulary,type Vocabulary} from './vocabulary/core';
 import {chooseBotWord} from './vocabulary/bot';
 import {spellingKey} from './vocabulary/normalize';
-export const dictionary=defaultVocabulary.lexicon().words;
+// Keep Worker startup light: construct the dictionary only when a caller uses it.
+export const dictionary=new Proxy(new Set<string>(),{get(_target,key){const words=defaultVocabulary.lexicon().words;const value=Reflect.get(words,key,words);return typeof value==='function'?value.bind(words):value;}});
 export const normalize=(s:string)=>s.normalize('NFC').trim().toLocaleLowerCase('vi').replace(/\s+/g,' ');
 export const last=(s:string)=>s.split(' ').at(-1)!;
 export type Player={id:string;token?:string;name:string;avatar:number;bot:boolean;score:number;lives:number};
