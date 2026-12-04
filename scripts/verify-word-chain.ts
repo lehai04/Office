@@ -26,7 +26,7 @@ const made=await api(endpoint,owner,{action:'create',name:'Mây riêng',roomName
 assert.equal((await api(endpoint,sessions[1].sessionToken,{action:'start',code})).status,400);
 const started=await api(endpoint,owner,{action:'start',code});assert.equal(started.data.room.status,'playing');
 assert.equal((await api(endpoint,owner,{action:'word',code,word:'từ bịa xyzxyz'})).status,400);
-const first=started.data.room.current,syllable=first.split(' ').at(-1);const choice=words.find(w=>w.startsWith(syllable+' ')&&w!==first)!;
+const first=started.data.room.current,syllable=first.split(' ').at(-1);const choice=words.find(w=>w.split(' ').length===2&&w.startsWith(syllable+' ')&&w!==first)!;
 const sent=await api(endpoint,owner,{action:'word',code,word:choice});assert.equal(sent.data.room.players[0].score,10);assert.equal(sent.data.room.turn,1);
 assert.equal((await api(endpoint,owner,{action:'pass',code})).status,400);
 const restored=JSON.parse(fs.readFileSync(path.join(dataDir,'db.json'),'utf8'));assert(restored.wordChain);assert(!JSON.stringify(sent.data.room).includes('token'));
