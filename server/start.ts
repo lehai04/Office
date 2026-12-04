@@ -1,5 +1,8 @@
 import { createServer } from 'node:http';
 import { dispatchDailyReminders, handleApiRequest } from './officeServer';
+import { initializeLocalVocabulary } from './word-chain/vocabulary/local';
+
+await initializeLocalVocabulary();
 
 const port = Number(process.env.PORT || 8080);
 const allowedOrigin = process.env.OFFICE_WEB_ORIGIN || 'https://lehai04.github.io';

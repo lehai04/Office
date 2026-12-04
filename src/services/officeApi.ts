@@ -640,3 +640,9 @@ export async function tickDonationCaseApi(
     sessionToken
   );
 }
+
+export function vocabularyApi(roomCode:string,token:string,query='',body?:Record<string,unknown>){
+ return apiFetch<any>(`/api/rooms/${encodeURIComponent(roomCode)}/word-chain/vocabulary${query}`,body?{method:'POST',body:JSON.stringify(body)}:{},token);
+}
+
+export function wordChainApi(roomCode:string,token:string,query='',body?:Record<string,unknown>){return apiFetch<any>(`/api/rooms/${encodeURIComponent(roomCode)}/word-chain${query}`,body?{method:'POST',body:JSON.stringify(body)}:{},token);}

@@ -1,6 +1,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { handleApiRequest } from './server/officeServer';
+import { initializeLocalVocabulary } from './server/word-chain/vocabulary/local';
 
 export default defineConfig(({ mode }) => ({
   base: mode === 'github-pages' ? '/Office/' : '/',
@@ -18,7 +19,8 @@ export default defineConfig(({ mode }) => ({
     react(),
     {
       name: 'van-phong-ao-api-server',
-      configureServer(server) {
+      async configureServer(server) {
+        await initializeLocalVocabulary();
         server.middlewares.use(async (req, res, next) => {
           const handled = await handleApiRequest(req, res);
           if (!handled) {
@@ -26,7 +28,8 @@ export default defineConfig(({ mode }) => ({
           }
         });
       },
-      configurePreviewServer(server) {
+      async configurePreviewServer(server) {
+        await initializeLocalVocabulary();
         server.middlewares.use(async (req, res, next) => {
           const handled = await handleApiRequest(req, res);
           if (!handled) {

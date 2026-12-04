@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import {runWordChain,type WordChainRooms} from '../server/word-chain';
+const groups:WordChainRooms={},actor={id:'a',name:'A'},q=new URLSearchParams();
+const cmd=(b:any,t=1000)=>runWordChain(groups,actor,'POST',q,b,t) as any;
+const made=cmd({action:'create',bot:true});const code=made.room.code;cmd({action:'start',code});
+let lobby:any=runWordChain(groups,actor,'GET',q,{},2000);assert(lobby.rooms.find((r:any)=>r.code===code).joined);
+const stranger:any=runWordChain(groups,{id:'b',name:'B'},'GET',q,{},2000);assert.equal(stranger.rooms[0].joined,false);
+assert.equal((runWordChain(groups,actor,'GET',new URLSearchParams({room:code}),{},2000) as any).me,'a');
+cmd({action:'leave',code},2000);assert.equal((runWordChain(groups,actor,'GET',q,{},2000) as any).rooms.length,0);assert(cmd({action:'create',bot:true},2000).room);
+const abandoned=Object.values(groups)[0];cmd({action:'start',code:abandoned.code},3000);lobby=runWordChain(groups,actor,'GET',q,{},3000000);assert.equal(groups[abandoned.code].status,'finished');assert(cmd({action:'create'},3000000).room);
+console.log('PASS: lobby identifies own room, resume playing room, leave from lobby, create after leaving, expired rooms settle automatically.');

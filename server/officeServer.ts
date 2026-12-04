@@ -1,4 +1,6 @@
 import { runWordChain, type WordChainRooms } from './word-chain';
+import {hydrateVocabulary} from './word-chain/vocabulary/core';
+import {canManageVocabulary,getVocabulary,tickVocabularySchedule,vocabularyAction} from './word-chain/vocabulary/service';
 import { ALL_PET_BREEDS } from '../src/utils/officeCatsData';
 import { PET_EVENTS, type PetEvent, type PrivateChatInvite } from '../src/utils/officeSocial';
 import { isOfficeMood, type OfficePresence, type PrivateChatGroup, type PrivateChatMessage } from '../src/utils/officeSocial';
@@ -464,6 +466,8 @@ function advanceRoomDonationCase(room: RoomInfo, now: number): void {
 export async function settleOfficeAlarms(): Promise<void> {
   const now = Date.now();
   let next: number | undefined;
+  const vocabularyNext=tickVocabularySchedule();
+  if(vocabularyNext!==undefined)next=vocabularyNext;
   for (const [roomId, altar] of Object.entries(db.altars ?? {})) {
     if (settleRoomAltar(roomId, altar, now)) {
       saveDatabase(db, true);
@@ -1282,12 +1286,23 @@ export async function handleApiRequest(
       return true;
     }
 
+    if (subPath === 'word-chain/vocabulary' && (method === 'GET' || method === 'POST')) {
+      await hydrateVocabulary();
+      const body=method==='POST'?await readJsonBody(req):{};
+      try{
+        const view=await vocabularyAction(getVocabulary(),account.userId,canManageVocabulary(account.userId),method,urlObj.searchParams,body);
+        if(body.action==='schedule'&&officeStorage)await settleOfficeAlarms();
+        sendJson(res,200,view);
+      }catch(error){sendJson(res,canManageVocabulary(account.userId)||body.action==='suggest'?400:403,{message:error instanceof Error?error.message:'Không cập nhật được kho từ.'});}
+      return true;
+    }
+
     if (subPath === 'word-chain' && (method === 'GET' || method === 'POST')) {
       const body = method === 'POST' ? await readJsonBody(req) : {};
       const groups = (db.wordChain ??= {})[room.id] ??= {};
       const before = JSON.stringify(groups);
       try {
-        const view = runWordChain(groups, {id: account.userId, name: memberRecord.nickname}, method, urlObj.searchParams, body);
+        const view = runWordChain(groups, {id: account.userId, name: memberRecord.nickname}, method, urlObj.searchParams, body,Date.now(),getVocabulary());
         if (JSON.stringify(groups) !== before) saveDatabase(db, true);
         sendJson(res, 200, view);
       } catch (error) {

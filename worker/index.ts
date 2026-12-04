@@ -1,6 +1,9 @@
 import { DurableObject } from 'cloudflare:workers';
 import { timingSafeEqual } from 'node:crypto';
 import { Readable } from 'node:stream';
+import {configureVocabulary} from '../server/word-chain/vocabulary/service';
+import {configureVocabularyMetadata} from '../server/word-chain/vocabulary/core';
+import {SqliteVocabularyPersistence} from '../server/word-chain/vocabulary/sqlite';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import {
   authorizeOfficeRealtime, configureOfficeStorage, handleApiRequest, importVggRoom, publishOfficePresence, settleOfficeAlarms,
@@ -13,6 +16,8 @@ interface Env {
   OFFICE_WEB_ORIGIN: string;
   OFFICE_VGG_IMPORT_TOKEN?: string;
   OFFICE_VGG_MERIT_TOKEN?: string;
+  OFFICE_VOCABULARY_ADMIN_IDS?: string;
+  OFFICE_VOCABULARY_DATA_URL?: string;
 }
 
 type Attachment = OfficeRealtimeMember & { inZen: boolean };
@@ -64,6 +69,21 @@ async function dispatchHttp(request: Request): Promise<Response> {
 export class OfficeState extends DurableObject<Env> {
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
+    configureVocabularyMetadata(async()=>{
+      const url=env.OFFICE_VOCABULARY_DATA_URL||env.OFFICE_WEB_ORIGIN+'/Office/vocabulary/seed.json.gz';
+      const response=await fetch(url,{signal:AbortSignal.timeout(60000)});
+      if(!response.ok||!response.body)throw Error('Không tải được metadata từ vựng: HTTP '+response.status);
+      const body=response.headers.get('content-encoding')?.includes('gzip')?response.body:response.body.pipeThrough(new DecompressionStream('gzip'));
+      return JSON.parse(await new Response(body).text());
+    });
+    const vocabularySql=new SqliteVocabularyPersistence({
+      exec:sql=>{for(const statement of sql.split(';').filter(s=>s.trim()))ctx.storage.sql.exec(statement);},
+      all:(sql,...params)=>ctx.storage.sql.exec(sql,...params).toArray(),
+      run:(sql,...params)=>{ctx.storage.sql.exec(sql,...params);},
+      transaction:fn=>ctx.storage.transactionSync(fn),
+    });
+    configureVocabulary(vocabularySql,(env.OFFICE_VOCABULARY_ADMIN_IDS||'').split(',').map(s=>s.trim()).filter(Boolean),work=>ctx.waitUntil(work));
+
     ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS office_snapshot (part INTEGER PRIMARY KEY, data BLOB NOT NULL)');
     const saved = ctx.storage.sql.exec<{ data: ArrayBuffer }>('SELECT data FROM office_snapshot ORDER BY part').toArray();
     const previous = saved.length ? Buffer.concat(saved.map(({ data }) => Buffer.from(data))).toString('utf8') : undefined;

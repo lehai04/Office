@@ -3,6 +3,8 @@
   "main": "worker/index.ts",
   "compatibility_date": "2026-11-17",
   "compatibility_flags": ["nodejs_compat"],
+  "alias": { "#vocabulary-catalog": "./server/word-chain/vocabulary/worker-seed-data.js" },
+  "keep_vars": true,
   "durable_objects": {
     "bindings": [{ "name": "OFFICE_STATE", "class_name": "OfficeState" }],
     "code_update_strategy": { "mode": "immediate" }

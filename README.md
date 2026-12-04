@@ -74,3 +74,8 @@ Script này tự động kiểm tra:
 
 *(Hoặc dùng 3 cửa sổ ẩn danh / 3 trình duyệt khác nhau vào `http://localhost:5173` với mã phòng mặc định `TINHTAM`).*
 
+
+
+## Vietnamese Vocabulary Center
+
+Game supports rooms or solo, fixed 20-second turns, and 6 bot levels. The vocabulary catalog contains 86,469 distinct entries, 48,393 verified entries, and 50,481 playable two-syllable entries. See [operations and data report](docs/vietnamese-vocabulary-engine.md).
