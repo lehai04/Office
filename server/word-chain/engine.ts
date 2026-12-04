@@ -1,5 +1,6 @@
 import words from './dictionary';
 export const dictionary=new Set(words);
+const byFirst=new Map<string,string[]>();for(const w of words){const first=w.split(' ')[0];const list=byFirst.get(first)||[];list.push(w);byFirst.set(first,list);}
 export const normalize=(s:string)=>s.normalize('NFC').trim().toLocaleLowerCase('vi').replace(/\s+/g,' ');
 export const last=(s:string)=>s.split(' ').at(-1)!;
 export type Player={id:string;token?:string;name:string;avatar:number;bot:boolean;score:number;lives:number};
@@ -38,7 +39,7 @@ export function tick(r:Room,now:number){
  for(let i=0;i<700&&r.status==='playing';i++){
  const p=r.players[r.turn];
  if(p.bot&&r.botAt<=now&&r.botAt<=r.deadline){
- const at=r.botAt;const options=words.filter(w=>w.startsWith(last(r.current)+' ')&&!r.used.includes(w));
+ const at=r.botAt;const options=(byFirst.get(last(r.current))||[]).filter(w=>!r.used.includes(w));
  if(options.length){const friendly=options.filter(w=>w.length<20);const pool=friendly.length?friendly:options;submit(r,pool[Math.floor(Math.random()*pool.length)],at);}else pass(r,at);
  changed=true;
  }else if(r.deadline<=now){const at=r.deadline;pass(r,at,'hết giờ');changed=true;}else break;

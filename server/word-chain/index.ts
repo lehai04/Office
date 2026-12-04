@@ -3,9 +3,11 @@ export type WordChainRooms=Record<string,Room>;
 const clean=(s:unknown,n=24)=>String(s||'').normalize('NFC').trim().slice(0,n);
 export function runWordChain(groups:WordChainRooms,actor:{id:string;name:string},method:string,query:URLSearchParams,b:Record<string,any>={},now=Date.now()){
  const response=(r:Room,leave=false)=>({room:publicRoom(r),me:leave?null:r.players.find(p=>p.id===actor.id)?.id,now,words:dictionary.size});
+ // Settle abandoned games before listing rooms or checking active membership.
+ for(const r of Object.values(groups))if(r.players.some(p=>p.id===actor.id))tick(r,now);
  if(method==='GET'){
   const code=query.get('room')?.toUpperCase();
-  if(!code)return {rooms:Object.values(groups).filter(r=>r.players.length>0).map(r=>({code:r.code,name:r.name,count:r.players.length,status:r.status,seconds:r.seconds,mode:r.mode||'classic'})),words:dictionary.size,recent:Object.values(groups).filter(r=>r.status==='finished'&&r.winner).slice(-8).reverse().map(r=>({code:r.code,name:r.name,winner:r.winner,mode:r.mode||'classic',score:r.players.find(p=>p.name===r.winner)?.score??0}))};
+  if(!code)return {rooms:Object.values(groups).filter(r=>r.players.length>0).map(r=>({code:r.code,name:r.name,count:r.players.length,status:r.status,seconds:r.seconds,mode:r.mode||'classic',joined:r.players.some(p=>p.id===actor.id)})),words:dictionary.size,recent:Object.values(groups).filter(r=>r.status==='finished'&&r.winner).slice(-8).reverse().map(r=>({code:r.code,name:r.name,winner:r.winner,mode:r.mode||'classic',score:r.players.find(p=>p.name===r.winner)?.score??0}))};
   if(!Object.hasOwn(groups,code))throw Error('Không tìm thấy phòng. Kiểm tra lại mã nhé!');
   const r=groups[code];tick(r,now);return response(r);
  }
