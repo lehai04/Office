@@ -40,8 +40,8 @@ export const ATTENDANCE_META: Record<
     dotClass: 'bg-slate-400',
   },
   full: {
-    label: 'Làm đủ ca',
-    shortLabel: 'Đủ ca',
+    label: 'Làm cả ngày',
+    shortLabel: 'Cả ngày',
     colorName: 'Xanh lá',
     bgClass:
       'bg-emerald-500/90 hover:bg-emerald-400 text-slate-950 font-bold border-emerald-300 shadow-sm shadow-emerald-500/30',
@@ -115,7 +115,8 @@ export const AttendanceDrawer: React.FC<AttendanceDrawerProps> = ({
     [attendanceMap, viewMonthKey]
   );
   const todayStatus: AttendanceStatus = attendanceMap[nowVn.dateStr] ?? 'none';
-  const isTodayCheckedIn = todayStatus !== 'none';
+  const todayMeta = ATTENDANCE_META[todayStatus];
+  const nextTodayMeta = ATTENDANCE_META[getNextAttendanceStatus(todayStatus)];
 
   if (!isOpen) return null;
 
@@ -189,21 +190,17 @@ export const AttendanceDrawer: React.FC<AttendanceDrawerProps> = ({
           </div>
         </div>
 
-        {/* Nút chấm công hôm nay (1 lần/ngày) & Nhắc cả phòng */}
+        {/* Nút chấm công hôm nay & Nhắc cả phòng */}
         <div className="flex items-center gap-2">
           <button
             type="button"
-            disabled={isTodayCheckedIn}
+            data-testid="attendance-today-btn"
+            data-status={todayStatus}
+            title={`Bấm để chuyển sang: ${nextTodayMeta.label}`}
             onClick={() => onCycleDay(nowVn.dateStr)}
-            className={`flex-1 rounded-2xl py-2 px-3 text-xs font-black transition cursor-pointer ${
-              isTodayCheckedIn
-                ? 'bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 cursor-default'
-                : 'bg-gradient-to-r from-emerald-400 to-teal-400 text-slate-950 shadow hover:brightness-105 active:scale-95'
-            }`}
+            className={`flex-1 rounded-2xl border py-2 px-3 text-xs font-black transition cursor-pointer active:scale-95 ${todayMeta.bgClass}`}
           >
-            {isTodayCheckedIn
-              ? '✓ Đã chấm công hôm nay (1 lần/ngày)'
-              : '✓ Chấm công hôm nay (+800.000đ)'}
+            {todayStatus === 'none' ? 'Chấm công hôm nay' : `Hôm nay: ${todayMeta.label}`}
           </button>
           {onBroadcastReminder && (
             <button
@@ -281,7 +278,7 @@ export const AttendanceDrawer: React.FC<AttendanceDrawerProps> = ({
               const meta = ATTENDANCE_META[status];
               const isToday = cell.dateStr === nowVn.dateStr;
               const isFuture = cell.dateStr > nowVn.dateStr;
-              const canClickToday = isToday && !isTodayCheckedIn;
+              const canClickToday = isToday;
 
               return (
                 <button
@@ -296,9 +293,7 @@ export const AttendanceDrawer: React.FC<AttendanceDrawerProps> = ({
                     isFuture
                       ? 'Không được chấm công cho ngày trong tương lai'
                       : isToday
-                        ? isTodayCheckedIn
-                          ? 'Hôm nay đã chấm công (mỗi ngày 1 lần)'
-                          : 'Bấm để chấm công hôm nay (+800.000đ)'
+                        ? `${meta.label}. Bấm để chuyển sang: ${ATTENDANCE_META[getNextAttendanceStatus(status)].label}`
                         : `Ngày ${cell.dayNumber}/${viewMonth}/${viewYear}: ${meta.label}`
                   }
                   className={`relative flex h-12 flex-col items-center justify-center rounded-xl border transition-all select-none ${meta.bgClass} ${
@@ -324,7 +319,7 @@ export const AttendanceDrawer: React.FC<AttendanceDrawerProps> = ({
         {/* Chú giải màu & Vòng chuyển trạng thái */}
         <div className="rounded-2xl border border-white/10 bg-slate-800/60 p-3 space-y-2">
           <div className="text-[11px] font-semibold text-slate-300">
-            Chú giải màu & Thứ tự bấm trên ô ngày:
+            Bấm hôm nay để chuyển trạng thái:
           </div>
           <div className="grid grid-cols-2 gap-2 text-xs">
             {ATTENDANCE_CYCLE.map((st) => {
@@ -344,10 +339,13 @@ export const AttendanceDrawer: React.FC<AttendanceDrawerProps> = ({
               );
             })}
           </div>
+          <p className="text-[11px] text-slate-300">
+            1 lần: cả ngày (xanh) → 2 lần: nửa ngày (vàng) → 3 lần: nghỉ (đỏ) → 4 lần: chưa chấm công.
+          </p>
           <div className="pt-1 border-t border-white/10 flex items-center justify-between text-[11px] text-slate-400">
             <span>Tổng kết tháng {viewMonth}:</span>
             <div className="flex items-center gap-2.5 font-medium">
-              <span className="text-emerald-400">Đủ ca: {stats.full}</span>
+              <span className="text-emerald-400">Cả ngày: {stats.full}</span>
               <span className="text-amber-400">Nửa ngày: {stats.half}</span>
               <span className="text-rose-400">Nghỉ: {stats.off}</span>
             </div>

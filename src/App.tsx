@@ -357,6 +357,7 @@ export function App() {
 
   // Bộ đếm thứ tự thao tác chấm công để giữ đúng trạng thái khi bấm nhanh liên tiếp
   const attendanceSeqRef = useRef<number>(1);
+  const attendanceMapRef = useRef<Record<string, AttendanceStatus>>({});
   const [attendanceError, setAttendanceError] = useState<string | null>(null);
   const [failedAttendanceDate, setFailedAttendanceDate] = useState<string | null>(null);
 
@@ -1537,6 +1538,7 @@ export function App() {
         if (rec.seq > maxSeq) maxSeq = rec.seq;
       }
       attendanceSeqRef.current = maxSeq + 1;
+      attendanceMapRef.current = attMap;
       setAttendanceMap(attMap);
       setDiaryFeed(fullState.diaryFeed);
       setMyDiary(fullState.myDiary);
@@ -2169,21 +2171,19 @@ export function App() {
       showToast('⚠️ Chỉ được chấm công đúng ngày đi làm hôm nay!');
       return;
     }
-    const currentStatus: AttendanceStatus = attendanceMap[dateStr] ?? 'none';
-    if (currentStatus !== 'none') {
-      showToast('⚠️ Mỗi ngày chỉ được chấm công 1 lần!');
-      return;
-    }
-    const nextStatus: AttendanceStatus = 'full';
+    const currentStatus: AttendanceStatus = attendanceMapRef.current[dateStr] ?? 'none';
+    const nextStatus = getNextAttendanceStatus(currentStatus);
     const nextSeq = attendanceSeqRef.current++;
 
     setAttendanceError(null);
     setFailedAttendanceDate(null);
 
-    setAttendanceMap((prev) => ({
-      ...prev,
+    const nextMap = {
+      ...attendanceMapRef.current,
       [dateStr]: nextStatus,
-    }));
+    };
+    attendanceMapRef.current = nextMap;
+    setAttendanceMap(nextMap);
 
     try {
       await updateAttendanceDay(
@@ -2194,6 +2194,7 @@ export function App() {
         session.sessionToken
       );
     } catch (err) {
+      if (nextSeq !== attendanceSeqRef.current - 1) return;
       setAttendanceError(
         err instanceof Error
           ? err.message
@@ -2205,7 +2206,7 @@ export function App() {
 
   const handleRetryFailedAttendance = async (dateStr: string) => {
     if (!session || !room) return;
-    const statusToSave = attendanceMap[dateStr] ?? 'none';
+    const statusToSave = attendanceMapRef.current[dateStr] ?? 'none';
     const nextSeq = attendanceSeqRef.current++;
     setAttendanceError(null);
     try {
@@ -2216,8 +2217,9 @@ export function App() {
         nextSeq,
         session.sessionToken
       );
-      setFailedAttendanceDate(null);
+      if (nextSeq === attendanceSeqRef.current - 1) setFailedAttendanceDate(null);
     } catch (err) {
+      if (nextSeq !== attendanceSeqRef.current - 1) return;
       setAttendanceError(
         err instanceof Error ? err.message : 'Vẫn chưa thể lưu chấm công. Hãy thử lại.'
       );
